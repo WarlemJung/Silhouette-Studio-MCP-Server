@@ -29,7 +29,7 @@ dependencies = [
     "defusedxml>=0.7.1",
     "ezdxf>=1.4.0",
     "fonttools>=4.40.0",
-    "mcp>=1.29.0,<2",
+    "mcp>=1.29.0,<3",
     "Pillow>=13.0.0,<14",
     "svgelements>=1.9.0"
 ]
