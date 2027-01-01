@@ -53,10 +53,8 @@ def _resolve_studio_exe() -> str:
     return _find_studio_exe()
 
 
-def silhouette_open_in_studio(path: str, reveal_in_explorer: bool = False) -> dict:
-    """Open a cut file previously exported (.dxf or .svg) directly in Silhouette Studio.
-    Accepts full paths, paths relative to the output folder, or just design/file names.
-    Set reveal_in_explorer=true to also select the file in Windows Explorer."""
+def _resolve_cut_file(path: str) -> Path:
+    """Resolve an existing local DXF or SVG from a path or design name."""
     if not isinstance(path, str) or not path.strip() or "\x00" in path:
         raise SilhouetteValueError("path must be a valid non-empty file path or design name.")
     raw_str = path.strip()
@@ -101,6 +99,30 @@ def silhouette_open_in_studio(path: str, reveal_in_explorer: bool = False) -> di
 
     if p.suffix.lower() not in (".dxf", ".svg") or not p.is_file():
         raise SilhouetteValueError(f"File '{path}' not found or is not a .dxf/.svg file.")
+
+    return p
+
+
+def silhouette_open_in_studio(
+    path: str,
+    reveal_in_explorer: bool = False,
+    *,
+    confirm_open: bool = False,
+    save_as: str = "",
+) -> dict:
+    """Open a local DXF/SVG, optionally confirming its tab and saving a native copy."""
+    p = _resolve_cut_file(path)
+    if confirm_open or save_as:
+        if not sys.platform.startswith("win"):
+            raise SilhouetteValueError("Confirmed open and Studio3 saving require Windows.")
+        if reveal_in_explorer:
+            raise SilhouetteValueError("Use reveal_in_explorer separately from desktop automation.")
+        exe = _resolve_studio_exe()
+        if not exe:
+            raise SilhouetteRuntimeError("Silhouette Studio executable not found. Set SILHOUETTE_STUDIO_EXE.")
+        from .studio_desktop import open_document
+
+        return open_document(Path(exe), p, Path(get_runtime_attr("OUTPUT_DIR")), save_as)
 
     def _launch_process(cmd: list[str]) -> None:
         proc = subprocess.Popen(cmd)

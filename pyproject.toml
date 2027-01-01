@@ -31,7 +31,8 @@ dependencies = [
     "fonttools>=4.40.0",
     "mcp>=1.29.0,<2",
     "Pillow>=13.0.0,<14",
-    "svgelements>=1.9.0"
+    "svgelements>=1.9.0",
+    "pywin32>=310; sys_platform == 'win32'"
 ]
 
 [project.optional-dependencies]

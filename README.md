@@ -89,6 +89,18 @@ If installed as a package (`pip install -e .`), you can also launch the console 
 
 ---
 
+### Confirm opening and save a Studio3 file (Windows)
+
+Run the MCP server in the same signed-in Windows desktop session as Silhouette Studio. To generate a known sample, call `silhouette_make_calibration_file()`, then call `silhouette_open_in_studio` with:
+
+```json
+{"path":"calibration-100mm.dxf","save_as":"calibracao-100mm.studio3"}
+```
+
+The server opens a temporary copy and verifies its document title, then uses Studio's **Save to Hard Drive** command. The resulting file is placed under `SILHOUETTE_OUTPUT_DIR` and must have a new filename. Set `confirm_open: true` to verify opening without saving. Calls without either option retain the existing launch-only behavior.
+
+Studio may ask for input during import or save. Check the on-screen dialog if the tool times out. A confirmed document or native file does not establish scale, placement, or physical cutting accuracy.
+
 ## Coordinate System, Layers & Presets
 
 ### Coordinate System & Operational Limits
@@ -178,7 +190,7 @@ If installed as a package (`pip install -e .`), you can also launch the console 
 | `silhouette_export` | `(design, formats="dxf,svg", filename="")` | Exports any combination of `dxf`, `svg`, and `png` to `SILHOUETTE_OUTPUT_DIR` with atomic writes. |
 | `silhouette_render_preview` | `(design, dpi=150, filename="")` | Renders a color-coded PNG visual proof (`36–600 DPI`) showing page bounds, cut margins, dashed crease lines, and solid cut/engrave/registration contours. |
 | `silhouette_make_calibration_file` | `()` | Generates `calibration-100mm.dxf` (`100 × 100 mm` square, circle, rounded rectangle, and score line) to verify DXF import scale in Silhouette Studio. |
-| `silhouette_open_in_studio` | `(path, reveal_in_explorer=False)` | Safely validates `.dxf`/`.svg` paths (no `shell=True`), launches Silhouette Studio without blocking (`process_launched`, `homologated_import=False`), or reveals the file in the OS file manager. |
+| `silhouette_open_in_studio` | `(path, reveal_in_explorer=False, *, confirm_open=False, save_as="")` | Safely validates `.dxf`/`.svg` paths (no `shell=True`), launches Silhouette Studio without blocking (`process_launched`, `homologated_import=False`), or reveals the file in the OS file manager. |
 
 ---
 

@@ -53,11 +53,24 @@ def silhouette_make_calibration_file() -> dict:
     return export_service.make_calibration_file()
 
 
-def silhouette_open_in_studio(path: str, reveal_in_explorer: bool = False) -> dict:
+def silhouette_open_in_studio(
+    path: str,
+    reveal_in_explorer: bool = False,
+    *,
+    confirm_open: bool = False,
+    save_as: str = "",
+) -> dict:
     """Open a cut file previously exported (.dxf or .svg) directly in Silhouette Studio.
     Accepts full paths, paths relative to the output folder, or just design/file names.
-    Set reveal_in_explorer=true to also select the file in Windows Explorer."""
-    return export_service.open_in_studio(path=path, reveal_in_explorer=reveal_in_explorer)
+    Set reveal_in_explorer=true to also select the file in Windows Explorer.
+    On Windows, confirm_open waits for the imported document tab. Set save_as to a new
+    .studio3 filename in the output folder to import and save through Studio itself.
+    A confirmed tab does not establish the dimensions or physical cut quality."""
+    if not (confirm_open or save_as):
+        return export_service.open_in_studio(path=path, reveal_in_explorer=reveal_in_explorer)
+    return export_service.open_in_studio(
+        path=path, confirm_open=confirm_open, save_as=save_as, reveal_in_explorer=reveal_in_explorer
+    )
 
 
 __all__ = [
