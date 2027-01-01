@@ -149,7 +149,17 @@ def make_calibration_file() -> dict[str, Any]:
     return res
 
 
-def open_in_studio(path: str, reveal_in_explorer: bool = False) -> dict[str, Any]:
+def open_in_studio(
+    path: str,
+    reveal_in_explorer: bool = False,
+    *,
+    confirm_open: bool = False,
+    save_as: str = "",
+) -> dict[str, Any]:
     """Open an exported cut file in Silhouette Studio via desktop integration."""
-    return _open_in_studio_impl(path=path, reveal_in_explorer=reveal_in_explorer)
+    if not (confirm_open or save_as):
+        return _open_in_studio_impl(path=path, reveal_in_explorer=reveal_in_explorer)
+    return _open_in_studio_impl(
+        path=path, confirm_open=confirm_open, save_as=save_as, reveal_in_explorer=reveal_in_explorer
+    )
 

@@ -1,8 +1,14 @@
 # Protocolo de Homologação Manual (Visual e Corte Físico)
 
-> **Status geral da homologação física e visual:** **`Não executado`**
->
-> Este ambiente validou instalação editável, registro das 28 ferramentas MCP, comunicação STDIO, testes unitários/integração/regressão/performance, cobertura de código e exportação/importação de arquivos em disco. **Nenhuma etapa visual no GUI do Silhouette Studio nem corte físico em plotter foi executada automaticamente.**
+O teste automatizado abaixo confirma a abertura e o salvamento pelo Silhouette Studio. A homologação dimensional e o corte físico seguem pendentes.
+
+## Ensaio automatizado de abertura e salvamento no Windows
+
+- **Ambiente**: Silhouette Studio 5.0.81.1, servidor MCP conectado localmente por STDIO e executado na mesma sessão gráfica.
+- **Amostra**: caixa milk Pequeno Urso, derivada de `milk-box-luxo`, em A4 paisagem. Base de 60 × 55 mm, corpo de 85 mm e camadas `CUT`, `SCORE` e `ENGRAVE`. O mesmo DXF R2000 foi usado nas duas chamadas.
+- **Execução**: duas chamadas independentes a `silhouette_open_in_studio` com `save_as` e nomes de destino distintos. Ambas confirmaram a aba importada e gravaram um novo arquivo com cabeçalho nativo Studio3, sem intervenção manual.
+- **Proteção contra sobrescrita**: uma terceira chamada para um destino já existente retornou erro, e o SHA-256 do arquivo original permaneceu igual.
+- **Escopo**: o ensaio verificou a integração desktop. Medidas no canvas, configuração de corte e operação física da plotter não foram homologadas.
 
 ---
 
