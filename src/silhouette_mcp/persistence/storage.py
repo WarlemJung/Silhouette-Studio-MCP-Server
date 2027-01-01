@@ -10,7 +10,9 @@ import time
 from pathlib import Path
 from typing import Any
 
-if sys.platform.startswith("win"):
+_WINDOWS = sys.platform.startswith("win")
+
+if _WINDOWS:
     import msvcrt
 else:  # pragma: no cover
     import fcntl  # type: ignore[import-not-found]
@@ -46,7 +48,7 @@ class _InterProcessLock:
         try:
             while True:
                 try:
-                    if sys.platform.startswith("win"):
+                    if _WINDOWS:
                         os.lseek(fd, 0, os.SEEK_SET)
                         msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
                         if os.fstat(fd).st_size == 0:
@@ -71,7 +73,7 @@ class _InterProcessLock:
 
     def _release_file_lock(self, fd: int) -> None:
         try:
-            if sys.platform.startswith("win"):
+            if _WINDOWS:
                 os.lseek(fd, 0, os.SEEK_SET)
                 msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
             else:  # pragma: no cover
@@ -131,6 +133,7 @@ def _atomic_write_file(target_path: Path, suffix: str, writer: Any) -> None:
             mode="wb",
             dir=target_path.parent,
             delete=False,
+            prefix=".silhouette-write-",
             suffix=suffix,
         ) as tf:
             tmp_path = Path(tf.name)
@@ -151,7 +154,7 @@ def _atomic_write_file(target_path: Path, suffix: str, writer: Any) -> None:
 
 def _cleanup_stale_temp_files(
     directory: Path,
-    pattern: str = "*.tmp",
+    pattern: str = ".silhouette-write-*.tmp",
     max_age_s: float = 3600.0,
 ) -> int:
     """Remove abandoned atomic-write temporary files older than ``max_age_s``."""

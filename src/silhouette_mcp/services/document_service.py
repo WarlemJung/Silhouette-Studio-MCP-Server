@@ -46,7 +46,7 @@ def new_design(
 
     out_dir: Path = get_runtime_attr("OUTPUT_DIR")
     with _LOCK:
-        if _design_path(name).exists() and not overwrite:
+        if not overwrite and (_design_path(name).exists() or _backup_path(name).exists()):
             raise SilhouetteValueError(f"Design '{name}' already exists. Use overwrite=true or another name.")
         doc = {
             "name": _slug(name),
@@ -170,6 +170,11 @@ def remove_shape(design: str, shape_id: int) -> dict[str, Any]:
         doc["shapes"] = [s for s in doc["shapes"] if s["id"] != shape_id]
         if len(doc["shapes"]) == before:
             raise SilhouetteValueError(f"No shape with id {shape_id}")
+        # Removal is intentionally a single-shape operation: surviving children
+        # become standalone parts instead of retaining a dangling reference.
+        for shape in doc["shapes"]:
+            if shape.get("parent_id") == shape_id:
+                shape.pop("parent_id")
         save_design(doc)
         return {"design": doc["name"], "removed": shape_id, "shape_count": len(doc["shapes"])}
 

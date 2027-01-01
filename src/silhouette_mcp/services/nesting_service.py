@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from copy import deepcopy
 from typing import Any
 
 from ..core.exceptions import SilhouetteValueError
@@ -10,13 +11,17 @@ from ..core.nesting import (
     _maxrects_subtract,
     apply_placement_to_shape,
     build_composite_candidates,
+    boxes_overlap,
     compute_nesting_metrics,
     compute_regmark_obstacles,
     compute_unselected_obstacles,
     extract_root_decisions,
     generate_rotation_angles,
     pack_candidates_maxrects,
+    min_clearance_between_boxes,
+    validate_placements_in_bounds,
 )
+from ..core.models import _bbox, _union_bbox
 from ..core.validators import _int, _num, _r4
 from ..persistence.repository import load_design, save_design
 from ..persistence.storage import _LOCK
@@ -69,49 +74,83 @@ def nest_shapes(
             missing = [sid for sid in shape_ids if sid not in by_id]
             if missing:
                 raise SilhouetteValueError(f"Unknown shape_id(s): {', '.join(str(m) for m in missing)}")
-            targets = [by_id[sid] for sid in shape_ids]
             selected_set = set(shape_ids)
+            # Explicit parent links represent indivisible pieces. Expand in
+            # both directions, including transitive children; geometric
+            # inference remains limited to selected shapes.
+            explicit_roots: dict[int, int] = {}
+            for sid in by_id:
+                cur = sid
+                while cur not in explicit_roots and "parent_id" in by_id[cur]:
+                    cur = by_id[cur]["parent_id"]
+                explicit_roots[sid] = explicit_roots.get(cur, cur)
+            selected_roots = {explicit_roots[sid] for sid in selected_set}
+            selected_set = {sid for sid, root in explicit_roots.items() if root in selected_roots}
         else:
-            targets = [s for s in doc["shapes"] if s.get("layer", "CUT") != "REGMARK"]
-            selected_set = {s["id"] for s in targets}
+            selected_set = {s["id"] for s in doc["shapes"] if s.get("layer", "CUT") != "REGMARK"}
 
+        targets = [s for s in doc["shapes"] if s["id"] in selected_set]
         if not targets:
             raise SilhouetteValueError("No shapes selected to nest")
 
-        free_rects: list[tuple[float, float, float, float]] = [
-            (0.0, 0.0, cfg.usable_width, cfg.usable_height)
-        ]
-        reg_obstacles, regmarks_avoided = compute_regmark_obstacles(
-            doc["shapes"],
-            selected_set,
-            cfg.sheet_x0,
-            cfg.sheet_y0,
-            cfg.spacing_mm,
-        )
-        unselected_obstacles, unselected_avoided = compute_unselected_obstacles(
-            doc["shapes"],
-            selected_set,
-            cfg.sheet_x0,
-            cfg.sheet_y0,
-            cfg.spacing_mm,
-        )
-        for obs in reg_obstacles + unselected_obstacles:
-            free_rects = _maxrects_subtract(free_rects, obs)
-
         angles = generate_rotation_angles(cfg.allow_rotation, cfg.rotation_step_deg)
         candidates = build_composite_candidates(targets)
-        decisions, unplaced_ids = pack_candidates_maxrects(
-            candidates,
-            free_rects,
-            cfg.sheet_x0,
-            cfg.sheet_y0,
-            cfg.spacing_mm,
-            angles,
-        )
+        remaining = selected_set.copy()
+        # Unplaced pieces stay at their ORIGINAL coordinates. Repack with
+        # those pieces as fixed obstacles until no newly unplaced piece
+        # remains. Each iteration removes at least one complete candidate.
+        while True:
+            free_rects = [(0.0, 0.0, cfg.usable_width, cfg.usable_height)]
+            reg_obstacles, regmarks_avoided = compute_regmark_obstacles(
+                doc["shapes"], remaining, cfg.sheet_x0, cfg.sheet_y0, cfg.spacing_mm,
+            )
+            unselected_obstacles, unselected_avoided = compute_unselected_obstacles(
+                doc["shapes"], remaining, cfg.sheet_x0, cfg.sheet_y0, cfg.spacing_mm,
+            )
+            for obs in reg_obstacles + unselected_obstacles:
+                free_rects = _maxrects_subtract(free_rects, obs)
+            decisions, newly_unplaced = pack_candidates_maxrects(
+                candidates, free_rects, cfg.sheet_x0, cfg.sheet_y0, cfg.spacing_mm, angles,
+            )
+            if not newly_unplaced:
+                break
+            remaining.difference_update(newly_unplaced)
+            candidates = [c for c in candidates if c.shape_id in remaining]
+            if not remaining:
+                decisions = []
+                break
 
+        unplaced_ids = [s["id"] for s in targets if s["id"] not in remaining]
+        # Warnings describe the final fixed set even when no candidate fit.
+        regmarks_avoided = sum(s.get("layer") == "REGMARK" and s["id"] not in remaining for s in doc["shapes"])
+        unselected_avoided = sum(s.get("layer") != "REGMARK" and s["id"] not in remaining for s in doc["shapes"])
+        # Validate the exact rounded geometry before any disk mutation. Group
+        # members may overlap by design, but distinct pieces and fixed shapes
+        # must not. Already-overlapping fixed shapes are not modified.
+        proposed = {dec.shape_id: deepcopy(by_id[dec.shape_id]) for dec in decisions}
+        for dec in decisions:
+            apply_placement_to_shape(proposed[dec.shape_id], dec)
+        moved_boxes = []
+        for cand in candidates:
+            group = [proposed[s["id"]] for s in [cand.shape, *cand.children]]
+            bbox = _union_bbox(group)
+            assert bbox is not None
+            moved_boxes.append(bbox)
+        if not validate_placements_in_bounds(moved_boxes, cfg.sheet_bounds, cfg.spacing_mm, eps=1e-3):
+            raise SilhouetteValueError("Nesting produced an invalid placement; design was not changed")
+        for fixed in doc["shapes"]:
+            if fixed["id"] in remaining:
+                continue
+            fixed_bbox = _bbox(fixed)
+            gap = max(1.0, cfg.spacing_mm) if fixed.get("layer") == "REGMARK" else cfg.spacing_mm
+            if any(
+                boxes_overlap(box, fixed_bbox, eps=1e-3)
+                or min_clearance_between_boxes(box, fixed_bbox) < gap - 1e-3
+                for box in moved_boxes
+            ):
+                raise SilhouetteValueError("Nesting placement conflicts with a fixed shape; design was not changed")
         if not cfg.dry_run and decisions:
-            for decision in decisions:
-                apply_placement_to_shape(by_id[decision.shape_id], decision)
+            doc["shapes"] = [proposed.get(s["id"], s) for s in doc["shapes"]]
             save_design(doc)
 
         root_decisions = extract_root_decisions(decisions)
@@ -129,7 +168,7 @@ def nest_shapes(
 
         warnings: list[str] = []
         if unplaced_ids:
-            warnings.append(f"{len(unplaced_ids)} shape(s) did not fit inside the usable sheet area")
+            warnings.append(f"{len(unplaced_ids)} shape(s) could not be placed safely; original coordinates retained")
         if regmarks_avoided:
             warnings.append(f"Reserved clearance around {regmarks_avoided} REGMARK shape(s)")
         if unselected_avoided:

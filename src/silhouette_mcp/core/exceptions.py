@@ -1,35 +1,23 @@
-"""MCP SDK compatibility layer, tool annotation helper, and dual-inheritance exceptions."""
+"""MCP SDK v1 exceptions and tool annotation helper."""
 
 from __future__ import annotations
 
 from typing import Any
 
-try:
-    from mcp.server.mcpserver import MCPServer as FastMCP
-    from mcp.server.mcpserver.exceptions import ToolError
+from mcp.server.fastmcp import FastMCP
+from mcp.server.fastmcp.exceptions import ToolError
+from mcp.types import ToolAnnotations
 
-    _MCP_V2 = True
-except (ImportError, ModuleNotFoundError):  # pragma: no cover
-    from mcp.server.fastmcp import FastMCP  # type: ignore[no-redef]
-
-    _MCP_V2 = False
-
-    class ToolError(Exception):  # type: ignore[no-redef]
-        """Fallback ToolError for mcp < 2.0."""
-
-
-try:
-    from mcp.types import ToolAnnotations
-except (ImportError, ModuleNotFoundError):  # pragma: no cover
-    ToolAnnotations = None  # type: ignore[assignment,misc]
+# Kept as a compatibility export; the supported SDK line is MCP v1.
+_MCP_V2 = False
 
 
 class SilhouetteValueError(ValueError, ToolError):
-    """Erro de validacao/dominio: compativel com callers Python (ValueError) e MCP v2 (ToolError)."""
+    """Domain validation error, also reported as an MCP tool error."""
 
 
 class SilhouetteRuntimeError(RuntimeError, ToolError):
-    """Erro de execucao previsto: compativel com callers Python (RuntimeError) e MCP v2 (ToolError)."""
+    """Expected runtime error, also reported as an MCP tool error."""
 
 
 def _ann(
@@ -39,13 +27,10 @@ def _ann(
     idempotent: bool = False,
     open_world: bool = False,
 ) -> Any:
-    """Build optional MCP ToolAnnotations descriptor."""
-    if ToolAnnotations is None:  # pragma: no cover
-        return None
+    """Build MCP ToolAnnotations using the SDK v1 protocol field names."""
     return ToolAnnotations(
-        read_only_hint=read_only,
-        destructive_hint=destructive,
-        idempotent_hint=idempotent,
-        open_world_hint=open_world,
+        readOnlyHint=read_only,
+        destructiveHint=destructive,
+        idempotentHint=idempotent,
+        openWorldHint=open_world,
     )
-

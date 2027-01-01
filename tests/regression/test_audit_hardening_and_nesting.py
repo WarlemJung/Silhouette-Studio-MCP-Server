@@ -507,8 +507,9 @@ def test_real_stdio_mcp_client_end_to_end(tmp_path):
             async with stdio_client(params, errlog=err_f) as (read_stream, write_stream):
                 async with ClientSession(read_stream, write_stream) as session:
                     init_res = await session.initialize()
-                    assert init_res.server_info.name == "silhouette-studio"
-                    assert init_res.server_info.version == "1.1.0"
+                    assert init_res.serverInfo.name == "silhouette-studio"
+                    from silhouette_mcp import __version__
+                    assert init_res.serverInfo.version == __version__
 
                     tools_res = await session.list_tools()
                     names = {t.name for t in tools_res.tools}
@@ -519,19 +520,19 @@ def test_real_stdio_mcp_client_end_to_end(tmp_path):
                         "silhouette_new_design",
                         {"name": "stdio_e2e", "preset": "a4", "overwrite": True},
                     )
-                    assert not new_res.is_error
+                    assert not new_res.isError
 
                     rect_res = await session.call_tool(
                         "silhouette_add_rectangle",
                         {"design": "stdio_e2e", "x_mm": 15, "y_mm": 15, "width_mm": 60, "height_mm": 40},
                     )
-                    assert not rect_res.is_error
+                    assert not rect_res.isError
 
                     txt_res = await session.call_tool(
                         "silhouette_add_text",
                         {"design": "stdio_e2e", "text": "MCP OK", "x_mm": 80, "y_mm": 25, "size_mm": 12},
                     )
-                    assert not txt_res.is_error
+                    assert not txt_res.isError
                     txt_payload = json.loads(txt_res.content[0].text)
                     expected_total = 1 + len(txt_payload["shape_ids"])
 
@@ -539,7 +540,7 @@ def test_real_stdio_mcp_client_end_to_end(tmp_path):
                         "silhouette_nest_shapes",
                         {"design": "stdio_e2e", "spacing_mm": 3.0},
                     )
-                    assert not nest_res.is_error
+                    assert not nest_res.isError
                     nest_payload = json.loads(nest_res.content[0].text)
                     assert nest_payload["placed_count"] == expected_total
                     assert nest_payload["unplaced_count"] == 0
@@ -548,7 +549,7 @@ def test_real_stdio_mcp_client_end_to_end(tmp_path):
                         "silhouette_export",
                         {"design": "stdio_e2e", "formats": "dxf,svg,png"},
                     )
-                    assert not exp_res.is_error
+                    assert not exp_res.isError
                     exp_payload = json.loads(exp_res.content[0].text)
                     for fmt in ("dxf", "svg", "png"):
                         fpath = Path(exp_payload["files"][fmt])
@@ -559,7 +560,7 @@ def test_real_stdio_mcp_client_end_to_end(tmp_path):
                         "silhouette_delete_design",
                         {"design": "stdio_e2e", "delete_files": True},
                     )
-                    assert not del_res.is_error
+                    assert not del_res.isError
 
     anyio.run(_run_session)
     assert err_log_path.is_file()
@@ -569,7 +570,7 @@ def test_modular_package_structure_and_exports():
     import importlib
     from pathlib import Path
     import anyio
-    from mcp import Client
+    from mcp.shared.memory import create_connected_server_and_client_session
 
     modules = (
         "silhouette_mcp",
@@ -622,7 +623,7 @@ def test_modular_package_structure_and_exports():
     assert len(pkg_server.TOOL_REGISTRATIONS) == 28
 
     async def _list_pkg_tools():
-        async with Client(pkg_server.mcp) as client:
+        async with create_connected_server_and_client_session(pkg_server.mcp) as client:
             tools_res = await client.list_tools()
             return {t.name for t in tools_res.tools}
 

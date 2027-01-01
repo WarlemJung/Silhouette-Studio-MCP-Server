@@ -16,9 +16,9 @@
 
 ### 1. SVG Import Hardening (`services/import_service.py`: `_validate_svg_file`, `_svg_subpaths`, `import_svg`)
 
-- Rejects null bytes, resolves paths safely, requires `.svg` extension and existing regular file, and enforces strict `10 MB` (`MAX_SVG_BYTES`) file size limit and strict UTF-8 decoding.
+- Rejects null bytes, resolves paths safely, requires `.svg` extension and existing regular file, and enforces a bounded `10 MB` (`MAX_SVG_BYTES`) read and strict UTF-8 decoding. The same byte-bounded snapshot is used for validation and vector parsing.
 - Blocks `<!ENTITY`, `<!DOCTYPE ... SYSTEM/PUBLIC>`, `<script`, `javascript:`, and `url(http|https|ftp|file:...)` markup before XML parsing.
-- Parses XML using `defusedxml.ElementTree` (preventing XML entity expansion / DTD retrieval), combined with structural validation.
+- Parses XML using `defusedxml.ElementTree` (forbidding all DTDs and preventing XML entity expansion / DTD retrieval), combined with structural validation.
 - Validates root element tag is `<svg>` (namespace-agnostic).
 - Bounds XML tree depth to `MAX_SVG_DEPTH = 64` and element count to `MAX_SVG_ELEMENTS = 10000`.
 - Rejects `http://`, `https://`, `ftp://`, and `file://` external references in `href` / `xlink:href` / `src` attributes (local image filenames are skipped non-fatally and logged in warnings).
@@ -42,8 +42,42 @@
 ### 4. Serialization, Lock & Layer Sanitization
 
 - Cross-process exclusive OS lock (`.silhouette.lock`) + per-process re-entrant `threading.RLock`.
-- Transactional save (`_prepare_save_payload` schema validation & strict `json.dumps(..., allow_nan=False)`, `_cleanup_stale_temp_files`, pre-replace `.bak` preservation, `NamedTemporaryFile(..., delete=False)` + `flush` + `os.fsync` + retryable `os.replace`, post-commit `revision` increment) and `.design.json.bak` mirror recovery (detailed in [`docs/persistence.md`](persistence.md)).
+- Transactional save (`_prepare_save_payload` schema validation & strict `json.dumps(..., allow_nan=False)`, `_cleanup_stale_temp_files`, pre-replace `.bak` preservation, `NamedTemporaryFile(..., delete=False)` + `flush` + `os.fsync` + retryable `os.replace`, post-commit `revision` increment) and `.design.json.bak` mirror recovery, including protection against overwriting backup-only designs (detailed in [`docs/persistence.md`](persistence.md)).
+- Persisted IDs, margins, geometry cardinality and parent references are checked before saving or recovery; stale cleanup only targets the server-owned `.silhouette-write-*.tmp` prefix.
 - Design names are sanitized via `_slug()`, and SVG layer `<g id="...">` attributes sanitize unsafe XML characters (`re.sub(r"[^A-Za-z0-9_-]+", "-", layer)`).
 - Operational logging is strictly isolated to `sys.stderr`, preventing JSON-RPC protocol injection or corruption on `stdout`.
 - GitHub Actions CI ([`.github/workflows/tests.yml`](../.github/workflows/tests.yml)) enforces least-privilege `contents: read` permissions with no secrets or `pull_request_target` execution.
 
+---
+
+## Dependency security and temporary exception
+
+### Runtime requirements
+
+Python 3.11+ and Pillow 13.0+ are required. A clean Python 3.12 installation
+audited on 2027-01-01 resolved Pillow 13.0.0. Testing Pillow 12.3.0 instead
+reported 43 advisories, including advisories fixed in 13.0.0. There is no
+published fix version for the remaining advisory in the audit output.
+
+### CVE-2026-137940 — temporary risk treatment
+
+The pip-audit advisory describes an integer division/modulo crash in
+Pillow ImageMath using signed mode-I pixels (for example, from a crafted TIFF).
+The production code does not decode user-supplied images or use ImageMath:
+the only Pillow integration creates a new RGB canvas, draws vector primitives
+and encodes the result as PNG. SVG imports parse vector paths, not raster
+image contents. The architecture test verifies the allowed Pillow import and
+call boundary and runs in CI.
+
+The CI dependency audit temporarily excludes only CVE-2026-137940, through
+2027-01-31 UTC. This is an exposure-based risk treatment, **not a library patch
+or a claim of zero vulnerabilities**. All other advisories and audit errors
+remain blocking. Starting 2027-02-01 UTC the full audit is blocking again.
+Remove the exception as soon as a fixed Pillow release is available, upgrade
+and rerun all verification. If an image decoding or ImageMath feature is added,
+remove the exception first and reassess the exposure.
+
+The project package is excluded from the PyPI scan because it is a local
+distribution; all installed dependencies (including quality tools) are
+enumerated at their resolved versions. Dependabot tracks dependency and
+GitHub Actions updates.

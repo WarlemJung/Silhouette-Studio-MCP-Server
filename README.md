@@ -1,4 +1,4 @@
-# Silhouette Studio MCP Server (`v1.1.0`)
+# Silhouette Studio MCP Server (`v1.1.1`)
 
 [![M8ven Score](https://m8ven.ai/badge/mcp/warlemjung-silhouette-studio-mcp-server-m2dytz?v=eb56680a53f20ca166239684c1dace7a)](https://m8ven.ai/mcp/warlemjung-silhouette-studio-mcp-server-m2dytz?s=readme)
 
@@ -14,21 +14,21 @@ Because Silhouette Studio exposes no public live API, this server models designs
 - **Layer & Line-Color Workflow**: Built-in layer mapping (`CUT`, `SCORE`/`FOLD`, `PERF`, `ENGRAVE`, `REGMARK`) using AutoCAD Color Index (ACI) values for DXF and matching hex strokes for SVG/PNG so Silhouette Studio's *Cut by Line Color* panel separates cut lines from creases and perforations automatically.
 - **Inter-Process Concurrency & Crash Recovery**: Protected by `_InterProcessLock` (combining re-entrant `threading.RLock` with OS-level locking on `.silhouette.lock` via `msvcrt.locking` on Windows and `fcntl.flock` on POSIX), `os.fsync` atomic temp-file writes, monotonically incremented `revision` tracking, and automatic recovery from `.design.json.bak` on corrupted primary files.
 - **Security & Hard Limits**: Rejects `bool`-as-int coercion, `NaN`/`inf`, extreme coordinates (`abs <= 100000 mm`), oversized canvases (`10..5000 mm`), oversized text (`<= 500` chars), self-intersecting closed contours, XML DTD/`<!ENTITY`/`<script`/external URI payloads in SVG (`10 MB`, `10000` elements, depth `64`, `100000` points, `defusedxml` XML hardening), strict `allow_nan=False` JSON persistence, and atomically enforces `MAX_SHAPES = 5000` across all batch tools.
-- **MCP v2 Error Reporting, Annotations & STDIO Hygiene**: Dual-inheritance exceptions (`SilhouetteValueError`, `SilhouetteRuntimeError`) preserve full diagnostic messages in MCP v2 `is_error=True` tool responses while remaining standard `ValueError`/`RuntimeError` subclasses for Python callers. Operational logs route exclusively to `sys.stderr` so JSON-RPC `stdout` is never corrupted.
+- **MCP SDK v1 Error Reporting, Annotations & STDIO Hygiene**: Dual-inheritance exceptions (`SilhouetteValueError`, `SilhouetteRuntimeError`) preserve full diagnostic messages in MCP `isError=true` tool responses while remaining standard `ValueError`/`RuntimeError` subclasses for Python callers. Operational logs route exclusively to `sys.stderr` so JSON-RPC `stdout` is never corrupted.
 - **Clean Silhouette-Ready DXF**: Sets `$INSUNITS`/`$EXTMIN`/`$EXTMAX` headers, avoids duplicate closing vertices on closed polylines (`LWPOLYLINE`), and flattens curves within a `0.05 mm` chord tolerance (`CHORD_TOL_MM`).
 
 ---
 
 ## Requirements
 
-- **Python**: `>= 3.10`
+- **Python**: `>= 3.11`
 - **Dependencies** (`pyproject.toml`):
   - `defusedxml>=0.7.1`
-  - `mcp>=1.3.0`
+  - `mcp>=1.29.0,<2` (supported SDK line; MCP protocol clients remain interoperable)
   - `ezdxf>=1.4.0`
   - `svgelements>=1.9.0`
   - `fonttools>=4.40.0`
-  - `Pillow>=10.0.0`
+  - `Pillow>=13.0.0,<14` (see [dependency security policy](docs/security.md))
 - **Dev Dependencies**:
   - `pytest>=8.0.0`
   - `pytest-cov>=5.0.0`
@@ -164,8 +164,8 @@ If installed as a package (`pip install -e .`), you can also launch the console 
 | --- | --- | --- |
 | `silhouette_transform_shape` | `(design, shape_id, dx_mm=0, dy_mm=0, scale=1.0, rotation_deg=0, flip_x=False, flip_y=False)` | Mirrors (`flip_x`, `flip_y`), scales, rotates around the shape center, and translates a shape in place. |
 | `silhouette_offset_shape` | `(design, shape_id, offset_mm, join="round", layer="", label="")` | Creates an outward (`offset_mm > 0`) or inward (`offset_mm < 0`) bleed/sticker/inset contour from any closed simple shape using `round`, `miter`, or `bevel` joins, with self-intersection loop pruning, containment, and minimum clearance validation. |
-| `silhouette_nest_shapes` | `(design, shape_ids=None, spacing_mm=3.0, margin_mm=-1.0, allow_rotation=True, rotation_step_deg=90.0, dry_run=False)` | Deterministic MaxRects (`Best Short Side Fit`) 2D sheet nesting with rotation optimization, clearance spacing, Print & Cut `REGMARK` avoidance, `dry_run` preview, and dual utilization metrics. |
-| `silhouette_duplicate_shape` | `(design, shape_id, dx_mm=0, dy_mm=0, count=1)` | Creates deep-copied stepped duplicates offset by `(dx_mm, dy_mm)` per step (with atomic `MAX_SHAPES` pre-validation). |
+| `silhouette_nest_shapes` | `(design, shape_ids=None, spacing_mm=3.0, margin_mm=-1.0, allow_rotation=True, rotation_step_deg=90.0, dry_run=False)` | Deterministic MaxRects (`Best Short Side Fit`) 2D sheet nesting with rotation optimization, clearance spacing, Print & Cut `REGMARK` avoidance, `dry_run` preview, and dual utilization metrics. Explicit composite selections include all linked shapes; unplaced parts retain their original positions and are reserved as obstacles. |
+| `silhouette_duplicate_shape` | `(design, shape_id, dx_mm=0, dy_mm=0, count=1)` | Creates standalone deep-copied single-shape duplicates offset by `(dx_mm, dy_mm)` per step (with atomic `MAX_SHAPES` pre-validation). |
 | `silhouette_grid_duplicates` | `(design, shape_id, cols, rows, spacing_x_mm=5.0, spacing_y_mm=5.0)` | Duplicates a shape across a `cols × rows` nesting grid using bounding-box dimensions plus spacing. |
 | `silhouette_remove_shape` | `(design, shape_id)` | Removes a single shape by its `shape_id`. |
 | `silhouette_import_svg` | `(design, svg_path, target_width_mm=0, target_height_mm=0, x_mm=0, y_mm=0, rotation_deg=0, layer="CUT")` | Validates SVG security bounds, parses paths/primitives via `svgelements`, flattens Bezier/arc curves, scales proportionally by `target_width_mm` and/or `target_height_mm`, rotates clockwise, and places at `(x_mm, y_mm)`. |
@@ -218,7 +218,7 @@ If installed as a package (`pip install -e .`), you can also launch the console 
 The project follows a clean layered `src/` + categorized `tests/` layout configured in [`pyproject.toml`](pyproject.toml) (`silhouette-studio-mcp = "silhouette_mcp.server:main"`) with CI automation in [`.github/workflows/tests.yml`](.github/workflows/tests.yml), organizing responsibilities under [`src/silhouette_mcp/`](src/silhouette_mcp/__init__.py) and tests into `unit/{core,services,tools,exporters,persistence}/`, `integration/{mcp,persistence,studio}/`, `regression/`, `performance/`, and `fixtures/`:
 
 - `src/silhouette_mcp/config/settings.py`: Presets, layer palettes, limits, `_DynamicStderrHandler`, and monkeypatch-transparent runtime resolution (`get_runtime_attr()`).
-- `src/silhouette_mcp/core/`, `core/nesting/` & `core/templates/`: Exceptions & MCP v1/v2 shims (`exceptions.py`), validators (`validators.py`), shape models (`models.py`), 2D geometry/offset engine (`geometry_engine.py`), pure 2D nesting domain (`nesting/{models,collision,maxrects,metrics}.py`), and pure 2D packaging dieline builders (`templates/{models,geometry,generators}.py`).
+- `src/silhouette_mcp/core/`, `core/nesting/` & `core/templates/`: Exceptions & MCP SDK v1 integration (`exceptions.py`), validators (`validators.py`), shape models (`models.py`), 2D geometry/offset engine (`geometry_engine.py`), pure 2D nesting domain (`nesting/{models,collision,maxrects,metrics}.py`), and pure 2D packaging dieline builders (`templates/{models,geometry,generators}.py`).
 - `src/silhouette_mcp/persistence/`: Cross-process `.silhouette.lock` (`_InterProcessLock`), stale temp cleanup (`_cleanup_stale_temp_files`) & atomic writes (`storage.py`), plus transactional `.design.json.bak` crash recovery (`repository.py`).
 - `src/silhouette_mcp/exporters/` & `integrations/`: DXF, SVG, and PNG exporters plus Windows/macOS Silhouette Studio launcher (`silhouette_studio.py`).
 - `src/silhouette_mcp/services/`: Use-case orchestration layer (`document_service`, `geometry_service`, `nesting_service`, `export_service`, `import_service`, `template_service`) decoupled from MCP transport.
@@ -236,7 +236,7 @@ Run the automated test suite with the minimum coverage gate (`fail_under = 92` c
 python -m pytest -v -p no:cacheprovider --cov=silhouette_mcp --cov-report=term-missing --cov-fail-under=92
 ```
 
-All tests automatically isolate `SILHOUETTE_OUTPUT_DIR` to a temporary directory via [`tests/conftest.py`](tests/conftest.py) and mock OS GUI launches. GitHub Actions CI ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) validates Windows Latest and Ubuntu Latest across Python `3.11`, `3.12`, and `3.13`. Latest local verified status: **112 passed (`52` unit + `60` integration/regression/performance), 0 failed, 0 skipped**, **96% (`95.85%`) line coverage** (`2624` statements across `41` modules in `src/silhouette_mcp/`), covering:
+All tests automatically isolate `SILHOUETTE_OUTPUT_DIR` to a temporary directory via [`tests/conftest.py`](tests/conftest.py) and mock OS GUI launches. GitHub Actions CI ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) validates Windows Latest and Ubuntu Latest across Python `3.11`–`3.13`. The CI coverage gate remains at 92%; the quality job checks static errors, builds distribution artifacts, and audits installed dependencies. The suite covers:
 - Strict AST architectural dependency boundaries across `core/`, `services/`, and `tools/`
 - Pure `core/nesting/` & `core/templates/` unit validation, curve geometry, and deterministic 2D packing/dieline invariants
 - Direct `services/` orchestration tests, transactional fault-injected persistence rollback/backup preservation, 4-process parallel concurrency (`subprocess.Popen` + `_InterProcessLock`), and `.design.json.bak` crash recovery

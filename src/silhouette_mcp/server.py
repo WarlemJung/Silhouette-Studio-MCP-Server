@@ -94,10 +94,12 @@ from silhouette_mcp.tools.registration import silhouette_add_registration_marks 
 from silhouette_mcp.tools.templates import silhouette_add_box_template  # noqa: E402
 from silhouette_mcp.tools.text import silhouette_add_text  # noqa: E402
 
-if _MCP_V2:
-    mcp = FastMCP("silhouette-studio", instructions=INSTRUCTIONS, version="1.1.0")
-else:  # pragma: no cover
-    mcp = FastMCP("silhouette-studio", instructions=INSTRUCTIONS)
+from silhouette_mcp import __version__  # noqa: E402
+
+mcp = FastMCP("silhouette-studio", instructions=INSTRUCTIONS)
+# FastMCP v1 does not expose a version constructor parameter. The underlying
+# SDK Server owns the version used in the initialize response.
+mcp._mcp_server.version = __version__
 
 TOOL_REGISTRATIONS: list[tuple[Any, dict[str, bool]]] = [
     (silhouette_list_page_presets, {"read_only": True, "idempotent": True}),

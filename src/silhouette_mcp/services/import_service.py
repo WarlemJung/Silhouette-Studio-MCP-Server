@@ -2,16 +2,12 @@
 
 from __future__ import annotations
 
+import io
 import math
 import re
-import xml.etree.ElementTree as ET
+from defusedxml import ElementTree as DefusedET
 from pathlib import Path
 from typing import Any
-
-try:
-    from defusedxml import ElementTree as DefusedET
-except (ImportError, ModuleNotFoundError):  # pragma: no cover
-    DefusedET = None  # type: ignore[assignment]
 
 from ..config.settings import get_runtime_attr
 from ..core.exceptions import SilhouetteValueError
@@ -34,21 +30,25 @@ _SVG_FORBIDDEN_RE = re.compile(
 _SVG_EXTERNAL_REF_RE = re.compile(r"^(?:https?|ftp|file)://", re.IGNORECASE)
 
 
-def _validate_svg_file(svg_file: Path) -> None:
+def _validate_svg_file(svg_file: Path) -> str:
     """Enforce UTF-8, anti-XXE, depth/element budgets, and no external URL/script payloads."""
     max_depth = int(get_runtime_attr("MAX_SVG_DEPTH"))
     max_elements = int(get_runtime_attr("MAX_SVG_ELEMENTS"))
     try:
-        raw_text = svg_file.read_text(encoding="utf-8", errors="strict")
+        max_bytes = int(get_runtime_attr("MAX_SVG_BYTES"))
+        with svg_file.open("rb") as source:
+            raw = source.read(max_bytes + 1)
+        if len(raw) > max_bytes:
+            raise SilhouetteValueError("SVG is larger than 10 MB")
+        raw_text = raw.decode("utf-8", errors="strict")
     except UnicodeDecodeError as exc:
         raise SilhouetteValueError(f"SVG file must be valid UTF-8 XML: {exc}") from exc
 
     if _SVG_FORBIDDEN_RE.search(raw_text):
         raise SilhouetteValueError("SVG contains unsupported or potentially unsafe markup (DOCTYPE/ENTITY/script)")
 
-    parser_mod = DefusedET if DefusedET is not None else ET
     try:
-        root = parser_mod.fromstring(raw_text)
+        root = DefusedET.fromstring(raw_text, forbid_dtd=True)
     except Exception as exc:
         raise SilhouetteValueError(f"Invalid or unsafe SVG XML: {exc}") from exc
 
@@ -74,11 +74,12 @@ def _validate_svg_file(svg_file: Path) -> None:
                 raise SilhouetteValueError("SVG cannot contain external URL references (http/https/ftp/file)")
         for child in elem:
             stack.append((child, depth + 1))
+    return raw_text
 
 
 def _svg_subpaths(svg_file: Path) -> tuple[list[tuple[list[tuple[float, float]], bool]], int]:
     """Parse an SVG file and return `(subpaths_in_px, skipped_element_count)`."""
-    _validate_svg_file(svg_file)
+    raw_text = _validate_svg_file(svg_file)
     max_total_points = int(get_runtime_attr("MAX_SVG_TOTAL_POINTS"))
     max_points_per_shape = int(get_runtime_attr("MAX_POINTS_PER_SHAPE"))
     try:
@@ -86,7 +87,7 @@ def _svg_subpaths(svg_file: Path) -> tuple[list[tuple[list[tuple[float, float]],
     except ImportError as exc:  # pragma: no cover
         raise SilhouetteValueError("The 'svgelements' package is not installed (pip install svgelements)") from exc
 
-    svg = SVG.parse(str(svg_file), reify=True)  # user units = px at 96 ppi
+    svg = SVG.parse(io.StringIO(raw_text), reify=True)  # user units = px at 96 ppi
     subpaths: list[tuple[list[tuple[float, float]], bool]] = []
     skipped = 0
     total_points = 0

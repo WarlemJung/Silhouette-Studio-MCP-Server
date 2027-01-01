@@ -22,6 +22,9 @@ def test_open_in_studio_resolution(monkeypatch):
     exp = server.silhouette_export("open_test", formats="dxf")
     dxf_path = exp["files"]["dxf"]
 
+    monkeypatch.setattr(server, "_find_studio_exe", lambda: r"C:\fake\Silhouette Studio.exe")
+    monkeypatch.setattr(server.sys, "platform", "win32")
+
     # 1. Abre passando o caminho absoluto
     res1 = server.silhouette_open_in_studio(dxf_path)
     assert "opened" in res1
@@ -35,9 +38,8 @@ def test_open_in_studio_resolution(monkeypatch):
     assert "opened" in res3
 
     # Verifica se Popen foi chamado com o executavel
-    if server._find_studio_exe():
-        studio_calls = [cmd for cmd in launched_cmd if "Silhouette Studio.exe" in cmd[0]]
-        assert len(studio_calls) == 3
+    studio_calls = [cmd for cmd in launched_cmd if "Silhouette Studio.exe" in cmd[0]]
+    assert len(studio_calls) == 3
 
 def test_open_in_studio_missing_file():
     with pytest.raises(ValueError, match="not found or is not a .dxf/.svg file"):
@@ -52,6 +54,8 @@ def test_open_in_studio_slug_resolution(monkeypatch):
     exp = server.silhouette_export("Meu Projeto Teste", formats="dxf")
     expected_dxf = Path(exp["files"]["dxf"]).resolve()
 
+    monkeypatch.setattr(server, "_find_studio_exe", lambda: r"C:\fake\Silhouette Studio.exe")
+    monkeypatch.setattr(server.sys, "platform", "win32")
     res1 = server.silhouette_open_in_studio("Meu Projeto Teste")
     assert Path(res1["opened"]).resolve() == expected_dxf
 
@@ -64,12 +68,11 @@ def test_open_in_studio_oserror_raises_runtime_error(monkeypatch):
 
     monkeypatch.setattr(server, "_find_studio_exe", lambda: r"C:\fake\Silhouette Studio.exe")
     monkeypatch.setattr(server.subprocess, "Popen", fail_popen)
-    monkeypatch.setattr(server.sys, "platform", "win32")
-
     server.silhouette_new_design("err_open", width_mm=100, height_mm=100)
     server.silhouette_add_circle("err_open", 50, 50, 10)
     server.silhouette_export("err_open", formats="dxf")
 
+    monkeypatch.setattr(server.sys, "platform", "win32")
     with pytest.raises(RuntimeError, match="Failed to open"):
         server.silhouette_open_in_studio("err_open")
 
