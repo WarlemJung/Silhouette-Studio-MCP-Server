@@ -63,6 +63,8 @@ def _append_shape_in_memory(d: dict, label: str, **geom: Any) -> dict:
 def _clone_shifted(target: dict, new_id: int, dx: float, dy: float, suffix: str) -> dict:
     new_s = copy.deepcopy(target)
     new_s["id"] = new_id
+    # A single-shape copy must not remain linked to the original composite.
+    new_s.pop("parent_id", None)
     new_s["label"] = f"{target['label']}-{suffix}"
     if target["kind"] == "circle":
         new_s["cx"] = round(target["cx"] + dx, 4)

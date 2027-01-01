@@ -173,12 +173,15 @@ def test_save_backup_failure_preserves_committed_primary_and_prior_backup(
 
 
 def test_cleanup_stale_temp_files_and_recovery_write_failure(isolated_output_dir, monkeypatch):
-    stale_tmp = isolated_output_dir / "abandoned.tmp"
-    fresh_tmp = isolated_output_dir / "active.tmp"
+    stale_tmp = isolated_output_dir / ".silhouette-write-abandoned.tmp"
+    fresh_tmp = isolated_output_dir / ".silhouette-write-active.tmp"
+    unrelated = isolated_output_dir / "unrelated.tmp"
+    unrelated.write_text("user file", encoding="utf-8")
     stale_tmp.write_text("stale", encoding="utf-8")
     fresh_tmp.write_text("fresh", encoding="utf-8")
     old_ts = time.time() - 7200.0
     os.utime(stale_tmp, (old_ts, old_ts))
+    os.utime(unrelated, (old_ts, old_ts))
 
     doc = _sample_doc("cleanup_and_recover")
     with _LOCK:
@@ -189,6 +192,7 @@ def test_cleanup_stale_temp_files_and_recovery_write_failure(isolated_output_dir
     assert fresh_tmp.is_file()
     assert _cleanup_stale_temp_files(isolated_output_dir, max_age_s=0.0) == 1
     assert not fresh_tmp.exists()
+    assert unrelated.read_text(encoding="utf-8") == "user file"
 
     # Corrupt primary and force recovery write failure during load_design.
     _design_path("cleanup_and_recover").write_text("{broken", encoding="utf-8")

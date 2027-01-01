@@ -19,8 +19,8 @@
 
 **Status:** `Não executado`
 
-1. Gerar um projeto combinando corte, vinco tracejado e marcas de registro (`CUT`, `SCORE`, `REGMARK`) e exportar via `silhouette_export_dxf` e `silhouette_export_svg`.
-2. Abrir os arquivos gerados diretamente no Silhouette Studio (também testando `silhouette_open_in_studio`).
+1. Executar `silhouette_make_calibration_file()` para o ensaio dimensional. Gerar um projeto combinando corte, vinco tracejado e marcas de registro (`CUT`, `SCORE`, `REGMARK`) e exportar via `silhouette_export(design, formats="dxf,svg")`.
+2. Abrir o DXF no Silhouette Studio (SVG somente nas edições que suportam importação SVG) (também testando `silhouette_open_in_studio`).
 3. Conferir:
    - Escala exata 1:1 em milímetros (ausência de fator 25.4 / 96 DPI distorcido).
    - Separação clara das geometrias de corte (`CUT`) e vinco (`SCORE`).
@@ -37,8 +37,8 @@
 |---|---|---|---|---|
 | Quadrado externo (`add_rect`) | `100.0 × 100.0 mm` | `± 0.5 mm` | — | `Não executado` |
 | Diagonal do quadrado | `141.42 mm` | `± 0.7 mm` | — | `Não executado` |
-| Círculo interno (`add_circle`) | Diâmetro `40.0 mm` | `± 0.5 mm` | — | `Não executado` |
-| Marcas de registro Print & Cut | Conforme `inset_mm` / `length_mm` | Leitura sem erro na plotter | — | `Não executado` |
+| Círculo interno (`add_circle`) | Diâmetro `50.0 mm` | `± 0.5 mm` | — | `Não executado` |
+| Marcas de registro Print & Cut | Conforme `inset_mm` / `arm_len_mm` | Leitura sem erro na plotter | — | `Não executado` |
 
 ---
 
@@ -59,7 +59,7 @@
 
 | Campo | Registro |
 |---|---|
-| Versão avaliada | `1.1.0` |
+| Versão a avaliar | `1.1.1` |
 | Data da homologação | `Não executado` |
 | Responsável técnico | `Não executado` |
 | Versão do Silhouette Studio | `Não executado` |

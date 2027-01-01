@@ -33,7 +33,10 @@ def _load(name: str) -> dict:
         primary_err: Exception | None = None
         if p.exists():
             try:
-                return _validate_design_dict(json.loads(p.read_text(encoding="utf-8")))
+                doc = _validate_design_dict(json.loads(p.read_text(encoding="utf-8")))
+                if _design_path(doc["name"]) != p:
+                    raise SilhouetteValueError("Corrupted design: document name does not match file")
+                return doc
             except (OSError, json.JSONDecodeError, SilhouetteValueError, KeyError, TypeError, UnicodeDecodeError) as exc:
                 primary_err = exc
 
@@ -41,6 +44,8 @@ def _load(name: str) -> dict:
             try:
                 bak_text = bak.read_text(encoding="utf-8")
                 recovered = _validate_design_dict(json.loads(bak_text))
+                if _backup_path(recovered["name"]) != bak:
+                    raise SilhouetteValueError("Corrupted design: backup name does not match file")
                 logger.warning(
                     "Recovered corrupted or missing design '%s' from backup (%s).",
                     name,
@@ -114,6 +119,7 @@ def _save(d: dict) -> None:
                 dir=out_dir,
                 delete=False,
                 encoding="utf-8",
+                prefix=".silhouette-write-",
                 suffix=".tmp",
             ) as tf:
                 tmp_path = Path(tf.name)

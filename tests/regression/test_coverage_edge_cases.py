@@ -89,6 +89,8 @@ def test_open_svg_in_studio(monkeypatch):
     server.silhouette_new_design("svg_open", width_mm=100, height_mm=100)
     server.silhouette_add_circle("svg_open", 50, 50, 10)
     exp = server.silhouette_export("svg_open", formats="svg")
+    monkeypatch.setattr(server, "_find_studio_exe", lambda: r"C:\fake\Silhouette Studio.exe")
+    monkeypatch.setattr(server.sys, "platform", "win32")
     res = server.silhouette_open_in_studio("svg_open.svg")
     assert "opened" in res
 

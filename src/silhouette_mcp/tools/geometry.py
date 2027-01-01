@@ -220,7 +220,8 @@ def silhouette_nest_shapes(
 ) -> dict:
     """Optimise 2D rectangular sheet nesting (MaxRects Best Short Side Fit) to pack shapes inside the
     usable cutting area with zero overlap and guaranteed spacing_mm clearance.
-    Automatically skips and avoids any REGMARK registration marks on the page.
+    By default skips REGMARK registration marks. Explicit composite selections expand to the entire
+    linked piece. Unplaced pieces retain their original coordinates and are treated as obstacles.
     Set dry_run=true to compute placement metrics without modifying shape coordinates."""
     return nesting_service.nest_shapes(
         design=design,

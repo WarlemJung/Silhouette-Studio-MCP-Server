@@ -8,14 +8,14 @@ from PIL import Image
 from silhouette_mcp import server
 
 
-# ------------------------------------------------------------------ 1. MCP v2 Errors & Annotations
+# ------------------------------------------------------------------ 1. MCP v1 Errors & Annotations
 
 
 @pytest.mark.anyio
-async def test_mcp_v2_preserves_anticipated_error_messages():
-    from mcp import Client
+async def test_mcp_preserves_anticipated_error_messages():
+    from mcp.shared.memory import create_connected_server_and_client_session
 
-    async with Client(server.mcp) as client:
+    async with create_connected_server_and_client_session(server.mcp) as client:
         tools_res = await client.list_tools()
         names = {t.name for t in tools_res.tools}
         assert len(names) == 28
@@ -33,11 +33,11 @@ async def test_mcp_v2_preserves_anticipated_error_messages():
         # Annotations presentes nas tools
         list_tool = next(t for t in tools_res.tools if t.name == "silhouette_list_designs")
         assert list_tool.annotations is not None
-        assert list_tool.annotations.read_only_hint is True
+        assert list_tool.annotations.readOnlyHint is True
 
         # Erro esperado preserva mensagem real ao cliente (nao vira UnexpectedToolError generico)
         res = await client.call_tool("silhouette_get_design", {"design": "nao_existe_123"})
-        assert res.is_error is True
+        assert res.isError is True
         msg = " ".join(c.text for c in res.content)
         assert "does not exist" in msg
 
@@ -54,9 +54,9 @@ def test_exception_dual_inheritance():
 
 @pytest.mark.anyio
 async def test_mcp_concurrent_shape_additions_no_lost_updates():
-    from mcp import Client
+    from mcp.shared.memory import create_connected_server_and_client_session
 
-    async with Client(server.mcp) as client:
+    async with create_connected_server_and_client_session(server.mcp) as client:
         await client.call_tool(
             "silhouette_new_design", {"name": "conc_mcp", "preset": "a4", "overwrite": True}
         )
@@ -74,7 +74,7 @@ async def test_mcp_concurrent_shape_additions_no_lost_updates():
                 tg.start_soon(add_one, i)
 
         assert len(results) == 30
-        assert all(not r.is_error for r in results)
+        assert all(not r.isError for r in results)
 
     raw = server.silhouette_get_design("conc_mcp")
     ids = [s["id"] for s in raw["shapes"]]

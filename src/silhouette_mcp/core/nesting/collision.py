@@ -202,7 +202,14 @@ def resolve_composite_groups(targets: list[dict[str, Any]]) -> list[tuple[dict[s
         if s["id"] in parent_of:
             continue
         for cand_p in cut_parents:
-            if _shape_encloses_child(cand_p, s):
+            if not _shape_encloses_child(cand_p, s):
+                continue
+            # Explicit links can point to a smaller contour; geometric
+            # inference must never create a cycle through those links.
+            ancestor = cand_p["id"]
+            while ancestor in parent_of and ancestor != s["id"]:
+                ancestor = parent_of[ancestor]
+            if ancestor != s["id"]:
                 parent_of[s["id"]] = cand_p["id"]
                 break
 

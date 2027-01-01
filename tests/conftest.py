@@ -25,3 +25,9 @@ def isolated_output_dir(monkeypatch):
         tmp_path = Path(tmpdir)
         monkeypatch.setattr(server, "OUTPUT_DIR", tmp_path)
         yield tmp_path
+
+
+@pytest.fixture
+def anyio_backend():
+    """Run MCP protocol integration tests on the supported asyncio backend."""
+    return "asyncio"

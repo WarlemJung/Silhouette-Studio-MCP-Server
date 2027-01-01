@@ -2,6 +2,21 @@
 
 All notable changes to **Silhouette Studio MCP Server** are documented in this file.
 
+## [1.1.1] - 2027-01-01
+
+### Fixed
+- Corrected malformed YAML scalar values that prevented CI jobs from being created.
+- Nesting expands explicitly linked composites and repacks with unplaced shapes reserved at their original positions; validates the resulting geometry before committing.
+- A backup-only design is no longer overwritten by `new_design` unless overwrite is explicitly authorized.
+- Validate shape IDs, next IDs, page limits, margins, shape schemas, parent references and cycles before saving or recovering a document. Copies detach from original parent links; removing a parent detaches surviving directly linked children.
+- SVG imports validate and parse the same size-bounded snapshot with DTDs forbidden; stale cleanup only targets server-owned temporary files.
+- Align error envelopes, annotations, initialization metadata and protocol-level integration tests with MCP SDK v1 (`>=1.29,<2`). The protocol itself is unchanged.
+- Make mocked Studio launch tests independent of the runner OS.
+
+### Changed
+- CI explicitly covers Python 3.10–3.13 across Windows and Ubuntu, pins GitHub Actions by commit SHA, and adds static checks, package build, and dependency audit. Dependabot tracks dependencies and action updates.
+- Manual Studio/plotter homologation remains necessary; no physical cut or GUI import is claimed.
+
 ## [1.1.0] - 2026-11-14
 
 ### Added

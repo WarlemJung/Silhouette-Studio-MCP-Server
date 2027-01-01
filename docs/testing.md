@@ -16,8 +16,7 @@ Executed via:
 python -m pytest -v -p no:cacheprovider --cov=silhouette_mcp --cov-report=term-missing --cov-fail-under=92
 ```
 
-Latest verified suite layout (**Python 3.13.7 on Windows 11**, `pytest 9.2.0`) and CI pipeline ([`.github/workflows/tests.yml`](../.github/workflows/tests.yml) targeting `windows-latest` & `ubuntu-latest` across Python `3.11`, `3.12`, `3.13` with `--cov-fail-under=92`):
-- **112 tests across 16 test modules** (`52` unit + `60` integration/regression/performance), **96% (`95.85%`) line coverage** (`2624` statements across `41` Python modules in `src/silhouette_mcp/` — `109` missed lines are primarily macOS/POSIX branches when executed on Windows and defensive OS error branches).
+The CI pipeline ([`.github/workflows/tests.yml`](../.github/workflows/tests.yml)) targets `windows-latest` and `ubuntu-latest` across Python 3.10–3.13, with a 92% line-coverage gate. A separate quality job runs Ruff's critical static checks, builds the wheel and sdist, and audits resolved dependencies with pip-audit.
 
 | Test Module | Category | Scope & Real/Mocked Boundary |
 | --- | --- | --- |
@@ -30,12 +29,13 @@ Latest verified suite layout (**Python 3.13.7 on Windows 11**, `pytest 9.2.0`) a
 | [`tests/unit/tools/test_mcp_adapters.py`](../tests/unit/tools/test_mcp_adapters.py) | Unit (Architecture) | Verifies all 28 MCP tool exports/signatures plus automated AST import-boundary enforcement (`core/` vs `services/` vs `tools/`) |
 | [`tests/unit/exporters/test_export.py`](../tests/unit/exporters/test_export.py) | Unit (Exporters) | Real `ezdxf` R2000/R12 generation (`$INSUNITS`, `$EXTMIN`/`$EXTMAX`), empty design rejection, `100x100 mm` calibration DXF, SVG layer ID sanitization |
 | [`tests/unit/persistence/test_storage_and_repo.py`](../tests/unit/persistence/test_storage_and_repo.py) | Unit (Persistence) | Atomic temp-file cleanup, strict schema & `NaN` rejection before mutation, `os.fsync`/`_atomic_replace` fault-injection rollback, pre-replace `.bak` preservation, backup failure resilience, `_cleanup_stale_temp_files`, primary corruption healing & recovery error escalation |
-| [`tests/integration/mcp/test_mcp_interface.py`](../tests/integration/mcp/test_mcp_interface.py) | Integration (MCP) | In-memory MCP client session flows on `asyncio` and `trio` |
-| [`tests/integration/mcp/test_production_features.py`](../tests/integration/mcp/test_production_features.py) | Integration (MCP) | MCP v2 dual-inheritance errors & annotations across all 28 tools (`asyncio`, `trio`), async/thread concurrency, Windows atomic replace retry backoff, fontTools TTF & fallback glyphs, offsets, `flip_x`/`flip_y`, grids, regmarks, box templates, PNG previews |
+| [`tests/integration/mcp/test_mcp_interface.py`](../tests/integration/mcp/test_mcp_interface.py) | Integration (MCP) | In-memory MCP SDK v1 protocol client sessions on `asyncio` |
+| [`tests/integration/mcp/test_production_features.py`](../tests/integration/mcp/test_production_features.py) | Integration (MCP) | MCP SDK v1 dual-inheritance errors & wire annotations across all 28 tools (`asyncio`), async/thread concurrency, Windows atomic replace retry backoff, fontTools TTF & fallback glyphs, offsets, `flip_x`/`flip_y`, grids, regmarks, box templates, PNG previews |
 | [`tests/integration/persistence/test_concurrency.py`](../tests/integration/persistence/test_concurrency.py) | Integration (Persistence) | Concurrent thread-pool updates on a shared design confirming zero lost shapes and exact monotonic `revision` increments |
 | [`tests/integration/studio/test_studio_integration.py`](../tests/integration/studio/test_studio_integration.py) | Integration (Studio) | Executable discovery (`SILHOUETTE_STUDIO_EXE` & OS paths), `.dxf`/`.svg` slug resolution, missing file rejection, OS `Popen` error escalation (OS GUI launch mocked) |
 | [`tests/regression/test_audit_hardening_and_nesting.py`](../tests/regression/test_audit_hardening_and_nesting.py) | Regression | Real 4-process concurrent writes (`subprocess.Popen` + `_InterProcessLock`), corrupt primary recovery from `.design.json.bak`, lock timeout, concave L/U/star/self-intersecting & inradius-exceeded (`-3.5 mm`) offsets, seeded property-based geometry/nesting invariants (`40` + `12` randomized runs), atomic `MAX_SHAPES` pre-checks, SVG/XXE/script/depth/element/font/Studio path security checks, **unmocked real STDIO JSON-RPC client-server E2E session**, and layered package structure check |
 | [`tests/regression/test_coverage_edge_cases.py`](../tests/regression/test_coverage_edge_cases.py) | Regression | DXF R12 export, invalid margins/line lengths/sides/stars/polylines/transforms/formats, skipped SVG elements, file deletion |
+| [`tests/regression/test_v111_fixes.py`](../tests/regression/test_v111_fixes.py) | Regression | Backup-only overwrite protection, safe partial nesting, explicit composite selections, parent link integrity, schema validation and recovery, SVG snapshot and byte-budget checks |
 | [`tests/performance/test_benchmarks.py`](../tests/performance/test_benchmarks.py) | Performance | Automated latency sanity bounds for 40-piece nesting with rotation, 60-shape DXF/SVG/PNG batch export, 150 DPI preview rendering, and 256-shape persistence round-trips |
 
 ---
@@ -52,6 +52,12 @@ Measured prior to the service-layer split (`SILHOUETTE_OUTPUT_DIR` on temporary 
 | **5,000** (`MAX_SHAPES`) | 479.88 | 283.26 | 512.43 | 484.53 | 231.77 ms (`500` slice / `500`) | 2637.02 ms (`1002.3 KB`) | 216.64 ms (`274.3 KB`) | 3188.79 | 1429.4 | 34.99 |
 
 ---
+
+## Maintenance and compatibility
+
+The supported MCP SDK is `mcp>=1.29,<2`. The SDK major version is intentionally bounded because v2 changes the Python API. Tool names and arguments remain unchanged. Explicitly linked composite pieces are moved together during nesting; single-shape transform and copy operations retain their documented scopes. Inferred containment is limited to the selected shapes. Existing documents with invalid IDs or dangling parent references are rejected rather than silently rewritten; keep a copy of their JSON and backup before manual repair.
+
+After all CI jobs pass, make them required checks on `main` through repository branch rules, require PR review where practical, and publish a release only after the manual homologation procedure is complete.
 
 ## Known Limitations & Hardware Boundary
 
