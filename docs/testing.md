@@ -16,7 +16,7 @@ Executed via:
 python -m pytest -v -p no:cacheprovider --cov=silhouette_mcp --cov-report=term-missing --cov-fail-under=92
 ```
 
-The CI pipeline ([`.github/workflows/tests.yml`](../.github/workflows/tests.yml)) targets `windows-latest` and `ubuntu-latest` across Python 3.10–3.13, with a 92% line-coverage gate. A separate quality job runs Ruff's critical static checks, builds the wheel and sdist, and audits resolved dependencies with pip-audit.
+The CI pipeline ([`.github/workflows/tests.yml`](../.github/workflows/tests.yml)) targets `windows-latest` and `ubuntu-latest` across Python 3.11–3.13, with a 92% line-coverage gate. A separate quality job runs Ruff's critical static checks, builds the wheel and sdist, and audits resolved dependencies with pip-audit. See [security policy](security.md) for the single temporary, scoped Pillow advisory exception.
 
 | Test Module | Category | Scope & Real/Mocked Boundary |
 | --- | --- | --- |

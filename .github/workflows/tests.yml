@@ -23,7 +23,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest]
-        python-version: ["3.10", "3.11", "3.12", "3.13"]
+        python-version: ["3.11", "3.12", "3.13"]
 
     steps:
       - name: Checkout repository
@@ -87,14 +87,22 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
       - name: Install quality dependencies
-        run: python -m pip install -e ".[quality]"
+        run: python -m pip install -e ".[dev,quality]"
       - name: Static checks
         run: python -m ruff check --select E9,F63,F7,F82 src tests examples
       - name: Build sdist and wheel
         run: python -m build
+      - name: Verify Pillow exposure boundary
+        run: python -m pytest tests/unit/tools/test_mcp_adapters.py -k pillow
       - name: Audit resolved dependencies
         # The local project is not a published PyPI dependency. Audit every
         # resolved dependency without re-resolving or including the project.
         run: |
           python -m pip list --format=freeze --exclude silhouette-studio-mcp > audit-requirements.txt
-          python -m pip_audit --strict --no-deps --disable-pip -r audit-requirements.txt
+          # Temporary, narrowly scoped exception: see docs/security.md.
+          # All other advisories remain blocking; after expiry this one does too.
+          audit_args=()
+          if [[ "$(date -u +%F)" < "2027-02-01" ]]; then
+            audit_args+=(--ignore-vuln CVE-2026-137940)
+          fi
+          python -m pip_audit --strict --no-deps --disable-pip -r audit-requirements.txt "${audit_args[@]}"

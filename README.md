@@ -21,14 +21,14 @@ Because Silhouette Studio exposes no public live API, this server models designs
 
 ## Requirements
 
-- **Python**: `>= 3.10`
+- **Python**: `>= 3.11`
 - **Dependencies** (`pyproject.toml`):
   - `defusedxml>=0.7.1`
   - `mcp>=1.29.0,<2` (supported SDK line; MCP protocol clients remain interoperable)
   - `ezdxf>=1.4.0`
   - `svgelements>=1.9.0`
   - `fonttools>=4.40.0`
-  - `Pillow>=10.0.0`
+  - `Pillow>=13.0.0,<14` (see [dependency security policy](docs/security.md))
 - **Dev Dependencies**:
   - `pytest>=8.0.0`
   - `pytest-cov>=5.0.0`
@@ -236,7 +236,7 @@ Run the automated test suite with the minimum coverage gate (`fail_under = 92` c
 python -m pytest -v -p no:cacheprovider --cov=silhouette_mcp --cov-report=term-missing --cov-fail-under=92
 ```
 
-All tests automatically isolate `SILHOUETTE_OUTPUT_DIR` to a temporary directory via [`tests/conftest.py`](tests/conftest.py) and mock OS GUI launches. GitHub Actions CI ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) validates Windows Latest and Ubuntu Latest across Python `3.10`–`3.13`. The CI coverage gate remains at 92%; the quality job checks static errors, builds distribution artifacts, and audits installed dependencies. The suite covers:
+All tests automatically isolate `SILHOUETTE_OUTPUT_DIR` to a temporary directory via [`tests/conftest.py`](tests/conftest.py) and mock OS GUI launches. GitHub Actions CI ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) validates Windows Latest and Ubuntu Latest across Python `3.11`–`3.13`. The CI coverage gate remains at 92%; the quality job checks static errors, builds distribution artifacts, and audits installed dependencies. The suite covers:
 - Strict AST architectural dependency boundaries across `core/`, `services/`, and `tools/`
 - Pure `core/nesting/` & `core/templates/` unit validation, curve geometry, and deterministic 2D packing/dieline invariants
 - Direct `services/` orchestration tests, transactional fault-injected persistence rollback/backup preservation, 4-process parallel concurrency (`subprocess.Popen` + `_InterProcessLock`), and `.design.json.bak` crash recovery

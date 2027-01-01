@@ -76,3 +76,24 @@ def test_strict_unidirectional_layer_dependencies():
             for bad in tools_forbidden:
                 assert not imp.startswith(f"silhouette_mcp.{bad}"), f"{py_file} bypasses services via {imp}"
 
+
+
+def test_pillow_runtime_exposure_is_generated_rgb_only():
+    """Guard the narrow Pillow usage documented for CVE-2026-137940."""
+    pkg_root = Path(server.__file__).resolve().parent
+    pillow_sources = []
+    for path in pkg_root.rglob("*.py"):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        imports = _relative_or_pkg_imports(path, pkg_root)
+        if any(name == "PIL" or name.startswith("PIL.") for name in imports):
+            pillow_sources.append(path.relative_to(pkg_root).as_posix())
+            for node in ast.walk(tree):
+                if isinstance(node, ast.ImportFrom) and node.module == "PIL":
+                    assert {a.name for a in node.names} == {"Image", "ImageDraw"}
+                if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+                    if isinstance(node.func.value, ast.Name) and node.func.value.id == "PilImage":
+                        assert node.func.attr == "new"
+                        assert isinstance(node.args[0], ast.Constant) and node.args[0].value == "RGB"
+                    if isinstance(node.func.value, ast.Name) and node.func.value.id == "ImageDraw":
+                        assert node.func.attr == "Draw"
+    assert pillow_sources == ["exporters/png.py"]

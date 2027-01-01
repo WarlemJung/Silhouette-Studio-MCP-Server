@@ -14,7 +14,8 @@ All notable changes to **Silhouette Studio MCP Server** are documented in this f
 - Make mocked Studio launch tests independent of the runner OS.
 
 ### Changed
-- CI explicitly covers Python 3.10–3.13 across Windows and Ubuntu, pins GitHub Actions by commit SHA, and adds static checks, package build, and dependency audit. Dependabot tracks dependencies and action updates.
+- Require Python 3.11+ and Pillow 13.0+ because the previous Pillow line has published advisories fixed in 13.0.0. One current advisory without a fix affects an unused ImageMath/TIFF path; see the time-limited, CI-guarded exception in [docs/security.md](docs/security.md).
+- CI explicitly covers Python 3.11–3.13 across Windows and Ubuntu, pins GitHub Actions by commit SHA, and adds static checks, package build, and dependency audit. Dependabot tracks dependencies and action updates.
 - Manual Studio/plotter homologation remains necessary; no physical cut or GUI import is claimed.
 
 ## [1.1.0] - 2026-11-14
